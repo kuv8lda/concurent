@@ -15,6 +15,9 @@
 <body>
     <h1>Каталог товаров</h1>
     <p>Демонстрационная витрина для сравнения цен. Данные вымышлены, товары не продаются.</p>
+    <form method="post" action="{{ url_for('public_change') }}">
+        <button type="submit">Изменить цены</button>
+    </form>
     <table>
         <thead>
             <tr><th scope="col">Название</th><th scope="col">Цена</th><th scope="col">Вес</th></tr>
