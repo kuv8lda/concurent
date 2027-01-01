@@ -41,18 +41,31 @@ class CatalogTest(unittest.TestCase):
     def test_seed_catalog(self):
         self.assertEqual(self.prices(), [89000, 32000, 19000, 54000, 12000])
 
-    def test_public_mutation_is_denied(self):
+    def test_public_demo_changes_one_or_two_prices(self):
         before = self.prices()
-        self.assertEqual(self.client.post('/change-prices').status_code, 403)
+        response = self.client.post('/change-prices', headers={'Origin': 'http://localhost', 'Sec-Fetch-Site': 'same-origin'})
+        self.assertEqual(response.status_code, 302)
+        after = self.prices()
+        self.assertIn(sum(a != b for a, b in zip(before, after)), [1, 2])
+        self.assertTrue(all(0 < x <= 1_000_000_000 for x in after))
+
+    def test_cross_site_and_unexpected_fields_denied(self):
+        before = self.prices()
+        for headers in ({'Origin': 'https://other.invalid'}, {'Sec-Fetch-Site': 'cross-site'}, {'Sec-Fetch-Site': 'same-site'}):
+            self.assertEqual(self.client.post('/change-prices', headers=headers).status_code, 403)
+        for path, data in [('/change-prices?id=1', ''), ('/change-prices', 'price=-10'), ('/change-prices', '{"id":99}')]:
+            self.assertEqual(self.client.post(path, data=data).status_code, 400)
         self.assertEqual(self.prices(), before)
 
-    def test_public_catalog_is_disclosed_and_read_only(self):
+    def test_demo_form_and_disclosure(self):
         response = self.client.get('/', headers={'Origin': 'https://other.invalid'})
         html = response.get_data(as_text=True)
         self.assertIn('Демонстрационная витрина', html)
-        self.assertNotIn('<form', html)
+        self.assertIn('<form method="post" action="/change-prices">', html)
+        self.assertIn('Изменить цены', html)
         self.assertNotIn('Set-Cookie', response.headers)
         self.assertNotIn('Access-Control-Allow-Origin', response.headers)
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
 
     def test_operator_cli_changes_only_one_or_two_prices(self):
         before = self.prices()
